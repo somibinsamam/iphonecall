@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PhoneBridge</string>
+    <string name="a11y_label">PhoneBridge call audio</string>
+    <string name="a11y_desc">Lets PhoneBridge hear calls so it can pass them to your iPhone. It does not read anything on your screen.</string>
+</resources>

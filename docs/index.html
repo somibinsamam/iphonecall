@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PhoneBridge">
+<meta name="theme-color" content="#0b0f14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>PhoneBridge</title>
+<style>
+  :root {
+    --bg: #0b0f14; --card: #151b23; --card2: #1c2430; --line: #263041;
+    --text: #e8eef5; --muted: #8a97a8; --green: #22c55e; --red: #ef4444;
+    --blue: #3b82f6; --amber: #f59e0b;
+    --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; flex-direction: column; padding-top: var(--safe-top); overflow: hidden; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+  input, textarea { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px 14px; width: 100%; outline: none; }
+  input:focus, textarea:focus { border-color: var(--blue); }
+  .hidden { display: none !important; }
+
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 8px; }
+  .brand { font-weight: 700; font-size: 20px; letter-spacing: -0.3px; }
+  .pill { font-size: 13px; padding: 5px 11px; border-radius: 999px; background: var(--card2); color: var(--muted);
+    display: flex; align-items: center; gap: 7px; }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .pill.ok { color: #bbf7d0; } .pill.ok::before { background: var(--green); }
+  .pill.bad { color: #fecaca; } .pill.bad::before { background: var(--red); }
+
+  main { flex: 1; overflow-y: auto; padding: 4px 18px 18px; }
+  .tab { display: none; } .tab.active { display: block; }
+
+  /* keypad */
+  #num { text-align: center; font-size: 32px; font-weight: 300; letter-spacing: 1px; background: transparent;
+    border: 0; padding: 18px 0 8px; }
+  #numName { text-align: center; color: var(--muted); font-size: 14px; min-height: 20px; }
+  .pad { display: grid; grid-template-columns: repeat(3, 78px); gap: 16px 26px; justify-content: center; margin: 18px 0 20px; }
+  .key { width: 78px; height: 78px; border-radius: 50%; background: var(--card2); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; }
+  .key:active { background: #2b3645; }
+  .key b { font-size: 30px; font-weight: 400; line-height: 1; }
+  .key small { font-size: 10px; letter-spacing: 2px; color: var(--muted); margin-top: 3px; min-height: 12px; }
+  .callrow { display: grid; grid-template-columns: repeat(3, 78px); gap: 26px; justify-content: center; align-items: center; }
+  .round { width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .round svg { width: 32px; height: 32px; fill: #fff; }
+  .green { background: var(--green); } .red { background: var(--red); }
+  .ghost { background: transparent; color: var(--muted); font-size: 26px; }
+
+  /* messages */
+  .compose { background: var(--card); border-radius: 16px; padding: 12px; display: grid; gap: 10px; margin-bottom: 16px; }
+  .compose textarea { min-height: 70px; resize: vertical; }
+  .btn { background: var(--blue); color: #fff; border-radius: 12px; padding: 12px 16px; font-weight: 600; }
+  .btn.secondary { background: var(--card2); color: var(--text); }
+  .btn.danger { background: transparent; color: var(--red); border: 1px solid #4a2326; }
+  .msg { background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+  .msg .top { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .msg .from { color: var(--text); font-weight: 600; font-size: 15px; }
+  .msg.out { background: #13233b; }
+  .msg .body { white-space: pre-wrap; word-break: break-word; }
+  .msg .reply { color: var(--blue); font-size: 14px; margin-top: 6px; }
+  .empty { color: var(--muted); text-align: center; padding: 30px 10px; }
+
+  /* setup */
+  .card { background: var(--card); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 8px; font-size: 15px; }
+  .card p, .card li { color: var(--muted); font-size: 14px; margin: 6px 0; }
+  .kv { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .kv:last-child { border-bottom: 0; }
+  .kv span:first-child { color: var(--muted); }
+  .kv span:last-child { text-align: right; word-break: break-all; }
+  .meter { height: 8px; background: var(--card2); border-radius: 99px; overflow: hidden; }
+  .meter > div { height: 100%; width: 0%; background: var(--green); transition: width .15s; }
+
+  nav { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); background: #0e131a;
+    padding-bottom: var(--safe-bottom); }
+  nav button { padding: 10px 0 12px; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  nav button svg { width: 24px; height: 24px; fill: currentColor; }
+  nav button.active { color: var(--blue); }
+  .badge { background: var(--red); color: #fff; border-radius: 99px; font-size: 11px; padding: 0 6px; margin-left: 4px; }
+
+  /* call screen */
+  .overlay { position: fixed; inset: 0; background: linear-gradient(180deg, #101826 0%, #0b0f14 70%); z-index: 10;
+    display: flex; flex-direction: column; align-items: center; padding: calc(var(--safe-top) + 50px) 24px calc(var(--safe-bottom) + 40px); }
+  .avatar { width: 96px; height: 96px; border-radius: 50%; background: var(--card2); display: flex; align-items: center;
+    justify-content: center; font-size: 38px; font-weight: 600; color: #c7d2e0; margin-bottom: 18px; }
+  #cName { font-size: 30px; font-weight: 500; text-align: center; word-break: break-word; }
+  #cNum { color: var(--muted); margin-top: 4px; }
+  #cStatus { margin-top: 14px; color: #c7d2e0; font-size: 17px; min-height: 24px; text-align: center; }
+  #cHint { margin-top: 8px; color: var(--muted); font-size: 13px; text-align: center; max-width: 320px; }
+  .spacer { flex: 1; }
+  .ctrls { display: grid; grid-template-columns: repeat(3, 78px); gap: 22px 30px; justify-content: center; margin-bottom: 34px; }
+  .ctl { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .ctl .round { background: var(--card2); }
+  .ctl.on .round { background: #e8eef5; } .ctl.on .round svg { fill: #0b0f14; }
+  .incoming { display: flex; gap: 90px; }
+  .incoming .ctl { color: var(--text); font-size: 14px; }
+  #cMeterWrap { width: 200px; margin-top: 18px; }
+  #cMeterWrap small { display: block; text-align: center; color: var(--muted); font-size: 11px; margin-bottom: 5px; }
+  #dtmfPad { margin: 0 0 20px; }
+
+  .banner { position: fixed; left: 12px; right: 12px; top: calc(var(--safe-top) + 54px); background: var(--amber);
+    color: #111; padding: 12px 14px; border-radius: 14px; font-weight: 600; text-align: center; z-index: 20; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--safe-top) + 60px); background: #263041;
+    padding: 10px 16px; border-radius: 12px; z-index: 30; max-width: 90%; font-size: 14px; text-align: center; }
+  .center { min-height: 70vh; display: flex; flex-direction: column; justify-content: center; text-align: center; gap: 10px; }
+  .center h2 { margin: 0; }
+  .center p { color: var(--muted); margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">PhoneBridge</div>
+  <div id="pill" class="pill">Starting…</div>
+</header>
+
+<main>
+  <div id="unpaired" class="center hidden">
+    <h2>Not paired yet</h2>
+    <p>On your Xiaomi, open PhoneBridge and tap <b>Send pairing link to Telegram</b>.<br>Then open that link here in Safari.</p>
+    <p style="margin-top:14px">Or copy the link and paste it here:</p>
+    <input id="pasteLink" placeholder="https://…#k=…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button id="pasteBtn" class="btn">Pair this iPhone</button>
+  </div>
+
+  <section id="tab-keypad" class="tab active">
+    <input id="num" inputmode="tel" autocomplete="off" placeholder="" aria-label="Phone number">
+    <div id="numName"></div>
+    <div class="pad" id="pad"></div>
+    <div class="callrow">
+      <span></span>
+      <button id="callBtn" class="round green" aria-label="Call"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg></button>
+      <button id="bsBtn" class="round ghost" aria-label="Delete">⌫</button>
+    </div>
+  </section>
+
+  <section id="tab-msgs" class="tab">
+    <div class="compose">
+      <input id="smsTo" inputmode="tel" placeholder="To (e.g. 03001234567)">
+      <textarea id="smsBody" placeholder="Message"></textarea>
+      <button id="smsSend" class="btn">Send SMS from Xiaomi</button>
+    </div>
+    <div id="smsList"></div>
+  </section>
+
+  <section id="tab-setup" class="tab">
+    <div class="card">
+      <h3>Xiaomi gateway</h3>
+      <div class="kv"><span>Status</span><span id="stStatus">–</span></div>
+      <div class="kv"><span>Battery</span><span id="stBat">–</span></div>
+      <div class="kv"><span>Last seen</span><span id="stSeen">–</span></div>
+      <div class="kv"><span>App version</span><span id="stVer">–</span></div>
+    </div>
+    <div class="card">
+      <h3>Connection</h3>
+      <div class="kv"><span>Signal server</span><span id="stBroker">–</span></div>
+      <div class="kv"><span>Relay (TURN)</span><span id="stTurn">–</span></div>
+      <div class="kv"><span>Pairing ID</span><span id="stPair">–</span></div>
+    </div>
+    <div class="card">
+      <h3>Microphone test</h3>
+      <p>Checks that this iPhone's microphone works in the browser.</p>
+      <div class="meter" style="margin:10px 0 12px"><div id="micMeter"></div></div>
+      <button id="micTest" class="btn secondary">Test microphone</button>
+    </div>
+    <div class="card">
+      <h3>Tips</h3>
+      <ul style="padding-left:18px;margin:0">
+        <li>Add this page to your Home Screen: Share → Add to Home Screen.</li>
+        <li>Calls ring here while this page is open. When it is closed, Telegram alerts you. Tap <b>Answer on iPhone</b>.</li>
+        <li>Keep this page open during a call. Switching apps can cut the audio.</li>
+        <li>Put the Xiaomi in a quiet room. Calls play on its speaker.</li>
+      </ul>
+    </div>
+    <button id="forget" class="btn danger" style="width:100%">Forget pairing on this iPhone</button>
+  </section>
+</main>
+
+<nav id="nav">
+  <button data-tab="keypad" class="active"><svg viewBox="0 0 24 24"><path d="M6 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-6 6a2 2 0 1 0 0 .1z"/></svg>Keypad</button>
+  <button data-tab="msgs"><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg><span>Messages<span id="smsBadge" class="badge hidden"></span></span></button>
+  <button data-tab="setup"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3h-4l-.4 2.8a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.8c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>Setup</button>
+</nav>
+
+<div id="call" class="overlay hidden">
+  <div class="avatar" id="cAvatar">?</div>
+  <div id="cName">–</div>
+  <div id="cNum"></div>
+  <div id="cStatus"></div>
+  <div id="cHint"></div>
+  <div id="cMeterWrap" class="hidden"><small>Sound from the Xiaomi</small><div class="meter"><div id="cMeter"></div></div></div>
+  <div class="spacer"></div>
+  <div id="dtmfPad" class="pad hidden"></div>
+  <div id="inCtrls" class="ctrls hidden">
+    <div class="ctl" id="muteCtl"><button class="round" id="muteBtn" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg></button>mute</div>
+    <div class="ctl" id="padCtl"><button class="round" id="padBtn" aria-label="Keypad"><svg viewBox="0 0 24 24"><path d="M6 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>keypad</div>
+    <div class="ctl"><button class="round red" id="hangBtn" aria-label="End call"><svg viewBox="0 0 24 24" style="transform:rotate(135deg)"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg></button>end</div>
+  </div>
+  <div id="ringCtrls" class="incoming hidden">
+    <div class="ctl"><button class="round red" id="declineBtn" aria-label="Decline"><svg viewBox="0 0 24 24" style="transform:rotate(135deg)"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg></button>Decline</div>
+    <div class="ctl"><button class="round green" id="answerBtn" aria-label="Answer"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg></button>Answer</div>
+  </div>
+</div>
+
+<div id="unlock" class="banner hidden">Tap here to turn on the ringtone</div>
+<div id="toast" class="toast hidden"></div>
+<audio id="remoteAudio" autoplay playsinline></audio>
+
+<script>
+'use strict';
+/* PhoneBridge iPhone app. Talks to the PhoneBridge gateway on the Xiaomi through an MQTT broker.
+   Every message is end-to-end encrypted with AES-256-GCM using the key from the pairing link.
+   Call audio goes peer-to-peer over WebRTC (DTLS-SRTP). */
+const VERSION = '2.0.0';
+const DEFAULT_WSS = 'wss://broker.hivemq.com:8884/mqtt';
+const STUN = ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'];
+const $ = (s) => document.querySelector(s);
+
+/* ---------------- base64url ---------------- */
+const B64 = {
+  enc(buf) {
+    const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    let s = '';
+    for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  },
+  dec(str) {
+    str = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (str.length % 4) str += '=';
+    const s = atob(str), b = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+    return b;
+  },
+};
+
+/* ---------------- end-to-end encryption ---------------- */
+class Box {
+  static async create(keyBytes) {
+    const box = new Box();
+    box.key = await crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', keyBytes));
+    box.topicId = Array.from(h.slice(0, 12)).map((x) => x.toString(16).padStart(2, '0')).join('');
+    return box;
+  }
+  async seal(obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, new TextEncoder().encode(JSON.stringify(obj)));
+    return '1.' + B64.enc(iv) + '.' + B64.enc(ct);
+  }
+  async open(text) {
+    const p = text.split('.');
+    if (p.length !== 3 || p[0] !== '1') return null;
+    try {
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: B64.dec(p[1]) }, this.key, B64.dec(p[2]));
+      return { msg: JSON.parse(new TextDecoder().decode(pt)), nonce: p[1] };
+    } catch (e) { return null; }
+  }
+}
+
+/* ---------------- tiny MQTT 3.1.1 client over WebSocket ---------------- */
+function cat(...parts) {
+  const arrs = parts.map((p) => (p instanceof Uint8Array ? p : new Uint8Array(p)));
+  const out = new Uint8Array(arrs.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of arrs) { out.set(p, o); o += p.length; }
+  return out;
+}
+function mstr(s) { const b = new TextEncoder().encode(s); return cat([b.length >> 8, b.length & 255], b); }
+
+class Mqtt {
+  constructor(url, clientId, onMsg, onState) {
+    Object.assign(this, { url, clientId, onMsg, onState });
+    this.subs = []; this.ws = null; this.connected = false; this.buf = new Uint8Array(0);
+    this.pid = 1; this.backoff = 1000; this.stopped = true; this.timer = null; this.ping = null; this.lastRx = 0;
+  }
+  start() { this.stopped = false; this._open(); }
+  stop() { this.stopped = true; clearTimeout(this.timer); clearInterval(this.ping); if (this.ws) try { this.ws.close(); } catch (e) {} }
+  kick() { // called when the page becomes visible again
+    if (this.stopped) return;
+    if (this.ws && this.ws.readyState === 0) return;
+    if (this.connected && Date.now() - this.lastRx < 40000) return;
+    clearTimeout(this.timer); this.backoff = 1000; this._open();
+  }
+  subscribe(t) { if (!this.subs.includes(t)) this.subs.push(t); if (this.connected) this._sub(t); }
+  publish(topic, str, retain) {
+    if (!this.connected) return false;
+    this._send(0x30 | (retain ? 1 : 0), cat(mstr(topic), new TextEncoder().encode(str)));
+    return true;
+  }
+  _open() {
+    if (this.ws) { const old = this.ws; this.ws = null; try { old.close(); } catch (e) {} }
+    if (this.connected) { this.connected = false; this.onState(false); }
+    let ws;
+    try { ws = new WebSocket(this.url, ['mqtt']); } catch (e) { this._retry(); return; }
+    this.ws = ws; ws.binaryType = 'arraybuffer'; this.buf = new Uint8Array(0);
+    ws.onopen = () => this._send(0x10, cat(mstr('MQTT'), [4, 0x02, 0, 30], mstr(this.clientId)));
+    ws.onmessage = (ev) => { if (this.ws !== ws) return; this.lastRx = Date.now(); this.buf = cat(this.buf, new Uint8Array(ev.data)); this._parse(); };
+    ws.onclose = () => {
+      if (this.ws !== ws) return;
+      clearInterval(this.ping);
+      if (this.connected) { this.connected = false; this.onState(false); }
+      this._retry();
+    };
+    ws.onerror = () => {};
+  }
+  _retry() {
+    if (this.stopped) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this._open(), this.backoff);
+    this.backoff = Math.min(this.backoff * 2, 15000);
+  }
+  _parse() {
+    for (;;) {
+      const b = this.buf;
+      if (b.length < 2) return;
+      let mult = 1, len = 0, i = 1, byte;
+      do {
+        if (i >= b.length) return;
+        byte = b[i++]; len += (byte & 127) * mult; mult *= 128;
+        if (i > 5) { this.ws.close(); return; }
+      } while (byte & 128);
+      if (b.length < i + len) return;
+      const type = b[0] >> 4, flags = b[0] & 15, d = b.slice(i, i + len);
+      this.buf = b.slice(i + len);
+      this._packet(type, flags, d);
+    }
+  }
+  _packet(type, flags, d) {
+    if (type === 2) { // CONNACK
+      if (d[1] !== 0) { this.ws.close(); return; }
+      this.connected = true; this.backoff = 1000;
+      this.subs.forEach((t) => this._sub(t));
+      clearInterval(this.ping);
+      this.ping = setInterval(() => {
+        if (!this.connected) return;
+        if (Date.now() - this.lastRx > 50000) { try { this.ws.close(); } catch (e) {} return; }
+        this._send(0xC0, []);
+      }, 15000);
+      this.onState(true);
+    } else if (type === 3) { // PUBLISH
+      const tl = (d[0] << 8) | d[1];
+      const topic = new TextDecoder().decode(d.slice(2, 2 + tl));
+      let pos = 2 + tl;
+      const qos = (flags >> 1) & 3;
+      if (qos > 0) { if (qos === 1) this._send(0x40, [d[pos], d[pos + 1]]); pos += 2; }
+      this.onMsg(topic, new TextDecoder().decode(d.slice(pos)), !!(flags & 1));
+    }
+  }
+  _sub(t) { const id = this.pid; this.pid = this.pid >= 65535 ? 1 : this.pid + 1; this._send(0x82, cat([id >> 8, id & 255], mstr(t), [0])); }
+  _send(h, body) {
+    body = body instanceof Uint8Array ? body : new Uint8Array(body);
+    const len = []; let x = body.length;
+    do { let e = x % 128; x = Math.floor(x / 128); if (x > 0) e |= 128; len.push(e); } while (x > 0);
+    try { this.ws.send(cat([h], len, body)); } catch (e) {}
+  }
+}
+
+/* ---------------- app state ---------------- */
+const S = {
+  pair: null, box: null, mq: null, topics: null, gw: null, gwState: null,
+  call: null, sms: [], seen: new Set(), rx: Promise.resolve(), actx: null, ringTimer: null,
+  wantCall: null, unread: 0, pendingSms: {}, tab: 'keypad', wake: null,
+};
+const rid = () => Array.from(crypto.getRandomValues(new Uint8Array(4))).map((x) => x.toString(16).padStart(2, '0')).join('');
+const who = (c) => c.name || c.number || 'Unknown';
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+function toast(text, ms) {
+  const t = $('#toast'); t.textContent = text; t.classList.remove('hidden');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.add('hidden'), ms || 3500);
+}
+
+function loadPairing() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  let p = null;
+  if (h.get('k')) {
+    p = { k: h.get('k'), w: h.get('w') || DEFAULT_WSS, tu: h.get('tu') || '', tn: h.get('tn') || '', tp: h.get('tp') || '' };
+    try { localStorage.setItem('pb.pair', JSON.stringify(p)); } catch (e) {}
+  } else {
+    try { p = JSON.parse(localStorage.getItem('pb.pair') || 'null'); } catch (e) {}
+  }
+  S.wantCall = h.get('c');
+  return p;
+}
+
+function iceServers() {
+  const list = [{ urls: STUN }];
+  if (S.pair.tu) list.push({ urls: S.pair.tu.split(',').map((u) => u.trim()).filter(Boolean), username: S.pair.tn, credential: S.pair.tp });
+  return list;
+}
+
+/* ---------------- messaging ---------------- */
+async function send(obj) {
+  if (!S.mq) return false;
+  obj.ts = Date.now();
+  const s = await S.box.seal(obj);
+  return S.mq.publish(S.topics.gw, s, false);
+}
+
+function onMqttState(up) {
+  renderPill();
+  if (up) send({ t: 'hello' });
+}
+
+function onMqttMsg(topic, text) {
+  // decrypt in order
+  S.rx = S.rx.then(async () => {
+    const r = await S.box.open(text);
+    if (!r) return;
+    const m = r.msg;
+    if (topic === S.topics.st) { S.gw = m; renderPill(); renderSetup(); return; }
+    if (topic !== S.topics.ph) return;
+    if (S.seen.has(r.nonce)) return;
+    S.seen.add(r.nonce);
+    if (S.seen.size > 500) S.seen.delete(S.seen.values().next().value);
+    if (Math.abs(Date.now() - (m.ts || 0)) > 5 * 60000) return;
+    handle(m);
+  }).catch((e) => console.error(e));
+}
+
+function handle(m) {
+  switch (m.t) {
+    case 'state':
+      S.gwState = m;
+      if (S.gw && !S.gw.on) S.gw = { t: 'st', on: true, ts: m.ts, bat: m.bat };
+      if (Array.isArray(m.sms)) { S.sms = m.sms.slice(); renderSms(); }
+      renderPill(); renderSetup(); syncCalls(m.calls || []);
+      break;
+    case 'call': onCallEvent(m); break;
+    case 'sdp': onSdp(m); break;
+    case 'err': onErr(m); break;
+    case 'smsin':
+      S.sms.unshift({ from: m.from, name: m.name, body: m.body, at: m.at, dir: 'in' });
+      if (S.tab !== 'msgs') S.unread++;
+      renderSms(); beep();
+      toast('New SMS from ' + (m.name || m.from));
+      break;
+    case 'smsack': onSmsAck(m); break;
+    case 'lvl': if (S.call && S.call.id === m.id) setMeter('#cMeter', m.v); break;
+  }
+}
+
+/* ---------------- calls ---------------- */
+function syncCalls(calls) {
+  const ringing = calls.find((c) => c.dir === 'in' && c.status === 'ringing');
+  if (S.call) {
+    const g = calls.find((c) => c.id === S.call.id);
+    if (!g && ['ringing', 'active', 'dialing'].includes(S.call.status)) endLocal('Call ended');
+    else if (g) onCallEvent(Object.assign({ t: 'call' }, g));
+    return;
+  }
+  if (ringing) {
+    onCallEvent(Object.assign({ t: 'call' }, ringing));
+  } else if (S.wantCall) {
+    toast('That call has already ended.');
+  }
+  S.wantCall = null;
+}
+
+function onCallEvent(m) {
+  if (m.dir === 'in' && m.status === 'ringing') {
+    if (!S.call) {
+      S.call = { id: m.id, dir: 'in', number: m.number, name: m.name, status: 'ringing' };
+      renderCall(); ring(true);
+    } else if (S.call.id !== m.id) {
+      toast('Call waiting: ' + who(m));
+    }
+    return;
+  }
+  const c = S.call;
+  if (!c || c.id !== m.id) return;
+  if (m.number) c.number = m.number;
+  if (m.name) c.name = m.name;
+  if (m.status === 'ended') { endLocal(m.reason || 'Call ended'); return; }
+  if (m.status === 'active') {
+    if (c.dir === 'in' && !c.pc) { endLocal('Answered on another device'); return; }
+    c.status = 'active';
+    if (!c.startedAt) c.startedAt = Date.now();
+    clearTimeout(c.timeout);
+    ring(false);
+  } else if (m.status === 'dialing') {
+    c.status = 'dialing';
+    clearTimeout(c.timeout);
+  } else if (m.status === 'holding') {
+    c.status = 'holding';
+  }
+  renderCall();
+}
+
+async function startPeer(c) {
+  c.stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false,
+  });
+  if (S.call !== c) { c.stream.getTracks().forEach((t) => t.stop()); throw new Error('cancelled'); }
+  const pc = new RTCPeerConnection({ iceServers: iceServers() });
+  c.pc = pc;
+  c.stream.getTracks().forEach((t) => pc.addTrack(t, c.stream));
+  pc.ontrack = (ev) => {
+    const a = $('#remoteAudio');
+    a.srcObject = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+    a.play().catch(() => {});
+  };
+  const onState = () => {
+    if (S.call !== c) return;
+    const st = pc.connectionState || pc.iceConnectionState;
+    if (st === 'connected' || st === 'completed') {
+      if (!c.peerUp) { c.peerUp = true; renderCall(); }
+    } else if (st === 'failed') {
+      fail(c.peerUp ? 'The audio connection was lost.' : 'Could not connect audio to the Xiaomi. A TURN relay usually fixes this.');
+    }
+  };
+  pc.onconnectionstatechange = onState;
+  pc.oniceconnectionstatechange = onState;
+}
+
+async function gatherOffer(pc) {
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await new Promise((res) => {
+    if (pc.iceGatheringState === 'complete') return res();
+    const t = setTimeout(res, 2500);
+    pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } });
+  });
+  return pc.localDescription.sdp;
+}
+
+async function answer() {
+  const c = S.call;
+  if (!c || c.status !== 'ringing') return;
+  unlockAudio();
+  ring(false);
+  c.status = 'connecting'; renderCall();
+  try { await startPeer(c); } catch (e) { if (S.call === c) fail(micError(e)); return; }
+  const sdp = await gatherOffer(c.pc);
+  if (S.call !== c) return;
+  await send({ t: 'accept', id: c.id, sdp });
+  c.timeout = setTimeout(() => { if (S.call === c && c.status === 'connecting') fail('The Xiaomi did not answer in time.'); }, 25000);
+  keepAwake(true);
+}
+
+async function dial(number) {
+  number = (number || '').replace(/[^\d+*#]/g, '');
+  if (!number) return;
+  if (S.call) { toast('Already in a call.'); return; }
+  if (!S.mq || !S.mq.connected) { toast('Not connected yet. Check your internet.'); return; }
+  if (S.gw && !S.gw.on) { toast('The Xiaomi is offline.'); return; }
+  unlockAudio();
+  const c = S.call = { id: rid(), dir: 'out', number, name: null, status: 'connecting' };
+  renderCall();
+  try { await startPeer(c); } catch (e) { if (S.call === c) fail(micError(e)); return; }
+  const sdp = await gatherOffer(c.pc);
+  if (S.call !== c) return;
+  await send({ t: 'dial', id: c.id, number, sdp });
+  c.timeout = setTimeout(() => { if (S.call === c && c.status === 'connecting') fail('The Xiaomi did not answer in time.'); }, 25000);
+  keepAwake(true);
+}
+
+function micError(e) {
+  if (e && e.name === 'NotAllowedError') return 'Microphone access was blocked. Allow it for this site in Settings → Safari → Microphone.';
+  return 'Could not start the microphone' + (e && e.message ? ': ' + e.message : '.');
+}
+
+function onSdp(m) {
+  const c = S.call;
+  if (!c || c.id !== m.id || !c.pc) return;
+  c.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch((e) => fail('Bad answer from the Xiaomi: ' + e.message));
+}
+
+function onErr(m) {
+  if (S.call && (!m.id || m.id === S.call.id)) endLocal(m.msg || 'Error', 5000);
+  else toast(m.msg || 'Error from the Xiaomi');
+}
+
+function hangup() {
+  const c = S.call; if (!c) return;
+  send({ t: 'hangup', id: c.id });
+  endLocal('Call ended');
+}
+function decline() {
+  const c = S.call; if (!c) return;
+  send({ t: 'decline', id: c.id });
+  endLocal('Declined');
+}
+function fail(msg) {
+  const c = S.call; if (!c) return;
+  send({ t: 'hangup', id: c.id });
+  endLocal(msg, 6000);
+}
+
+function endLocal(reason, ms) {
+  const c = S.call; if (!c) return;
+  S.call = null;
+  ring(false); keepAwake(false);
+  clearTimeout(c.timeout);
+  if (c.stream) c.stream.getTracks().forEach((t) => t.stop());
+  if (c.pc) try { c.pc.close(); } catch (e) {}
+  $('#remoteAudio').srcObject = null;
+  // show the ended screen briefly
+  const ended = Object.assign({}, c, { status: 'ended', reason });
+  renderCall(ended);
+  clearTimeout(endLocal.timer);
+  endLocal.timer = setTimeout(() => { if (!S.call) { $('#call').classList.add('hidden'); renderUnlock(); } }, ms || 1800);
+}
+
+/* ---------------- call screen ---------------- */
+function fmtTime(ms) { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+function renderCall(c) {
+  c = c || S.call;
+  const ov = $('#call');
+  if (!c) { ov.classList.add('hidden'); renderUnlock(); return; }
+  ov.classList.remove('hidden');
+  renderUnlock();
+  const name = who(c);
+  $('#cAvatar').textContent = (c.name || '#').trim().charAt(0).toUpperCase() || '#';
+  $('#cName').textContent = name;
+  $('#cNum').textContent = c.name && c.number ? c.number : '';
+  let status = '', hint = '';
+  switch (c.status) {
+    case 'ringing': status = 'Incoming call…'; hint = 'Ringing on your Xiaomi'; break;
+    case 'connecting':
+      status = c.peerUp ? (c.dir === 'in' ? 'Picking up…' : 'Placing the call…') : 'Connecting to the Xiaomi…';
+      break;
+    case 'dialing': status = 'Calling…'; break;
+    case 'holding': status = 'On hold'; break;
+    case 'active': status = fmtTime(Date.now() - (c.startedAt || Date.now())); break;
+    case 'ended': status = c.reason || 'Call ended'; break;
+  }
+  $('#cStatus').textContent = status;
+  $('#cHint').textContent = hint;
+  const live = c.status !== 'ended' && c.status !== 'ringing';
+  $('#ringCtrls').classList.toggle('hidden', c.status !== 'ringing');
+  $('#inCtrls').classList.toggle('hidden', !live);
+  $('#cMeterWrap').classList.toggle('hidden', !(live && c.peerUp));
+  if (!live) { $('#dtmfPad').classList.add('hidden'); $('#padCtl').classList.remove('on'); }
+  $('#muteCtl').classList.toggle('on', !!c.muted);
+}
+setInterval(() => { if (S.call && S.call.status === 'active') renderCall(); }, 1000);
+
+function toggleMute() {
+  const c = S.call; if (!c || !c.stream) return;
+  c.muted = !c.muted;
+  c.stream.getAudioTracks().forEach((t) => { t.enabled = !c.muted; });
+  renderCall();
+}
+function togglePad() {
+  const on = $('#dtmfPad').classList.toggle('hidden');
+  $('#padCtl').classList.toggle('on', !on);
+}
+
+/* ---------------- ringtone & sounds ---------------- */
+function audioCtx() {
+  if (!S.actx) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    S.actx = new AC();
+    S.actx.onstatechange = renderUnlock;
+  }
+  return S.actx;
+}
+function unlockAudio() {
+  const ctx = audioCtx();
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  // also unlock the <audio> element for iOS
+  const a = $('#remoteAudio'); a.play().catch(() => {});
+  setTimeout(renderUnlock, 300);
+}
+function renderUnlock() {
+  const ctx = S.actx;
+  const inCall = !$('#call').classList.contains('hidden');
+  $('#unlock').classList.toggle('hidden', !S.pair || inCall || (ctx && ctx.state === 'running'));
+}
+function tone(freqs, start, dur, vol) {
+  const ctx = audioCtx(); if (!ctx) return;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(vol, start + 0.02);
+  g.gain.setValueAtTime(vol, start + dur - 0.04);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  g.connect(ctx.destination);
+  freqs.forEach((f) => { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(start); o.stop(start + dur); });
+}
+function ring(on) {
+  clearInterval(S.ringTimer); S.ringTimer = null;
+  if (!on) return;
+  const burst = () => {
+    const ctx = audioCtx(); if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    tone([440, 480], t, 0.45, 0.25);
+    tone([440, 480], t + 0.6, 0.45, 0.25);
+  };
+  burst();
+  S.ringTimer = setInterval(burst, 2600);
+}
+function beep() { const ctx = audioCtx(); if (ctx && ctx.state === 'running') tone([880], ctx.currentTime, 0.12, 0.15); }
+
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !S.wake) S.wake = await navigator.wakeLock.request('screen');
+    if (!on && S.wake) { S.wake.release(); S.wake = null; }
+  } catch (e) { S.wake = null; }
+}
+
+function setMeter(sel, v) { $(sel).style.width = Math.max(0, Math.min(100, v)) + '%'; }
+
+/* ---------------- SMS ---------------- */
+function renderSms() {
+  const list = $('#smsList');
+  if (!S.sms.length) { list.innerHTML = '<div class="empty">No messages yet.<br>New SMS on the Xiaomi will show up here.</div>'; }
+  else {
+    list.innerHTML = S.sms.slice(0, 100).map((m, i) => {
+      const out = m.dir === 'out';
+      const label = out ? 'To ' + (m.name || m.to || m.from || '') : (m.name ? m.name + ' · ' + m.from : m.from);
+      const when = m.at ? new Date(m.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+      const st = m.pending ? ' · sending…' : (m.failed ? ' · failed' : '');
+      return '<div class="msg' + (out ? ' out' : '') + '"><div class="top"><span class="from">' + esc(label) + '</span><span>' + esc(when + st) +
+        '</span></div><div class="body">' + esc(m.body) + '</div>' +
+        (out ? '' : '<button class="reply" data-reply="' + i + '">Reply</button>') + '</div>';
+    }).join('');
+  }
+  const badge = $('#smsBadge');
+  badge.textContent = S.unread; badge.classList.toggle('hidden', !S.unread);
+}
+
+async function sendSms() {
+  const to = $('#smsTo').value.replace(/[^\d+]/g, '');
+  const body = $('#smsBody').value.trim();
+  if (!to || !body) { toast('Enter a number and a message.'); return; }
+  if (!S.mq || !S.mq.connected) { toast('Not connected yet.'); return; }
+  const r = rid();
+  const item = { to, body, at: Date.now(), dir: 'out', pending: true };
+  S.pendingSms[r] = item; S.sms.unshift(item); renderSms();
+  $('#smsBody').value = '';
+  await send({ t: 'sms', rid: r, to, body });
+  setTimeout(() => { if (item.pending) { item.pending = false; item.failed = true; renderSms(); } }, 20000);
+}
+function onSmsAck(m) {
+  const item = S.pendingSms[m.rid]; if (!item) return;
+  delete S.pendingSms[m.rid];
+  item.pending = false; item.failed = !m.ok;
+  renderSms();
+  toast(m.ok ? 'SMS sent' : 'SMS failed: ' + (m.msg || ''));
+}
+
+/* ---------------- status & setup ---------------- */
+function renderPill() {
+  const p = $('#pill');
+  p.className = 'pill';
+  if (!S.pair) { p.textContent = 'Not paired'; return; }
+  if (!S.mq || !S.mq.connected) { p.textContent = 'Connecting…'; return; }
+  if (!S.gw) { p.textContent = 'Waiting for Xiaomi…'; return; }
+  if (S.gw.on) { p.classList.add('ok'); p.textContent = 'Xiaomi online' + (S.gw.bat >= 0 ? ' · ' + S.gw.bat + '%' : ''); }
+  else { p.classList.add('bad'); p.textContent = 'Xiaomi offline'; }
+}
+function renderSetup() {
+  if (!S.pair) return;
+  $('#stStatus').textContent = !S.gw ? 'Unknown' : (S.gw.on ? 'Online' : 'Offline');
+  const bat = (S.gwState && S.gwState.bat >= 0) ? S.gwState.bat : (S.gw && S.gw.bat >= 0 ? S.gw.bat : null);
+  $('#stBat').textContent = bat == null ? '–' : bat + '%';
+  $('#stSeen').textContent = S.gw && S.gw.ts ? new Date(S.gw.ts).toLocaleString() : '–';
+  $('#stVer').textContent = (S.gwState && S.gwState.ver) || '–';
+  $('#stBroker').textContent = S.pair.w.replace(/^wss?:\/\//, '').replace(/\/.*$/, '');
+  $('#stTurn').textContent = S.pair.tu ? 'Configured' : 'Not set (direct only)';
+  $('#stPair').textContent = S.box ? S.box.topicId.slice(0, 8) : '–';
+}
+
+async function micTest() {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const ctx = audioCtx(); await ctx.resume();
+    const src = ctx.createMediaStreamSource(st), an = ctx.createAnalyser();
+    an.fftSize = 512; src.connect(an);
+    const data = new Uint8Array(an.fftSize);
+    const end = Date.now() + 6000;
+    $('#micTest').textContent = 'Listening… speak now';
+    const tick = () => {
+      an.getByteTimeDomainData(data);
+      let peak = 0; for (const v of data) peak = Math.max(peak, Math.abs(v - 128));
+      setMeter('#micMeter', peak / 128 * 140);
+      if (Date.now() < end) requestAnimationFrame(tick);
+      else { st.getTracks().forEach((t) => t.stop()); setMeter('#micMeter', 0); $('#micTest').textContent = 'Test microphone'; }
+    };
+    tick();
+  } catch (e) { toast(micError(e), 6000); }
+}
+
+/* ---------------- UI wiring ---------------- */
+function buildPad(el, onKey) {
+  const keys = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
+  el.innerHTML = keys.map(([k, l]) => '<button class="key" data-k="' + k + '"><b>' + k + '</b><small>' + l + '</small></button>').join('');
+  el.querySelectorAll('.key').forEach((b) => {
+    let timer = null, long = false;
+    b.addEventListener('pointerdown', () => {
+      long = false;
+      if (b.dataset.k === '0') timer = setTimeout(() => { long = true; onKey('+'); }, 600);
+    });
+    b.addEventListener('pointerup', () => { clearTimeout(timer); if (!long) onKey(b.dataset.k); });
+    b.addEventListener('pointerleave', () => clearTimeout(timer));
+  });
+}
+
+function showTab(name) {
+  S.tab = name;
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + name));
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  if (name === 'msgs') { S.unread = 0; renderSms(); }
+  if (name === 'setup') renderSetup();
+}
+
+function wire() {
+  buildPad($('#pad'), (k) => { const n = $('#num'); n.value += k; updateNumName(); });
+  buildPad($('#dtmfPad'), (k) => {
+    if (!S.call) return;
+    send({ t: 'dtmf', id: S.call.id, d: k });
+    const rows = { 1: 697, 2: 697, 3: 697, 4: 770, 5: 770, 6: 770, 7: 852, 8: 852, 9: 852, '*': 941, 0: 941, '#': 941 };
+    const cols = { 1: 1209, 4: 1209, 7: 1209, '*': 1209, 2: 1336, 5: 1336, 8: 1336, 0: 1336, 3: 1477, 6: 1477, 9: 1477, '#': 1477 };
+    const ctx = audioCtx();
+    if (ctx && ctx.state === 'running') tone([rows[k], cols[k]], ctx.currentTime, 0.12, 0.08);
+  });
+  $('#bsBtn').addEventListener('click', () => { const n = $('#num'); n.value = n.value.slice(0, -1); updateNumName(); });
+  $('#num').addEventListener('input', updateNumName);
+  $('#callBtn').addEventListener('click', () => dial($('#num').value));
+  $('#answerBtn').addEventListener('click', answer);
+  $('#declineBtn').addEventListener('click', decline);
+  $('#hangBtn').addEventListener('click', hangup);
+  $('#muteBtn').addEventListener('click', toggleMute);
+  $('#padBtn').addEventListener('click', togglePad);
+  $('#smsSend').addEventListener('click', sendSms);
+  $('#smsList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-reply]'); if (!b) return;
+    const m = S.sms[+b.dataset.reply]; if (!m) return;
+    $('#smsTo').value = m.from || ''; $('#smsBody').focus();
+    window.scrollTo(0, 0);
+  });
+  $('#micTest').addEventListener('click', micTest);
+  $('#forget').addEventListener('click', () => {
+    if (!confirm('Forget the pairing on this iPhone? You will need the pairing link again.')) return;
+    try { localStorage.removeItem('pb.pair'); } catch (e) {}
+    location.replace(location.pathname);
+  });
+  document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  $('#unlock').addEventListener('click', unlockAudio);
+  $('#pasteBtn').addEventListener('click', () => {
+    const raw = $('#pasteLink').value.trim();
+    const i = raw.indexOf('#');
+    const h = new URLSearchParams(i >= 0 ? raw.slice(i + 1) : raw);
+    if (!h.get('k')) { toast('That is not a PhoneBridge pairing link.'); return; }
+    h.delete('c');
+    location.hash = h.toString();
+    location.reload();
+  });
+  document.addEventListener('pointerdown', () => { if (!S.actx || S.actx.state !== 'running') unlockAudio(); }, { capture: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !S.mq) return;
+    S.mq.kick();
+    if (S.mq.connected) send({ t: 'hello' });
+  });
+  window.addEventListener('pageshow', () => { if (S.mq) S.mq.kick(); });
+}
+
+function updateNumName() {
+  const v = $('#num').value.replace(/\D/g, '');
+  const hit = v.length >= 4 && S.sms.find((m) => m.name && (m.from || '').replace(/\D/g, '').endsWith(v.slice(-9)));
+  $('#numName').textContent = hit ? hit.name : '';
+}
+
+async function boot() {
+  wire();
+  renderSms();
+  S.pair = loadPairing();
+  if (!S.pair) {
+    $('#unpaired').classList.remove('hidden');
+    document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+    $('#nav').classList.add('hidden');
+    renderPill();
+    return;
+  }
+  try {
+    S.box = await Box.create(B64.dec(S.pair.k));
+  } catch (e) {
+    toast('This pairing link is broken. Send it again from the Xiaomi.', 8000);
+    return;
+  }
+  const base = 'pbx/' + S.box.topicId;
+  S.topics = { gw: base + '/gw', ph: base + '/ph', st: base + '/st' };
+  S.mq = new Mqtt(S.pair.w, 'pbph-' + rid(), onMqttMsg, onMqttState);
+  S.mq.subscribe(S.topics.ph);
+  S.mq.subscribe(S.topics.st);
+  S.mq.start();
+  renderPill(); renderSetup(); renderUnlock();
+}
+
+window.PB = S; // for debugging
+boot();
+</script>
+</body>
+</html>
